@@ -12,6 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        useCredentials: true,
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
@@ -24,6 +25,8 @@ export default defineConfig(() => {
           orientation: 'any',
           start_url: '/',
           scope: '/',
+          prefer_related_applications: false,
+          categories: ['books', 'lifestyle', 'productivity'],
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -47,8 +50,37 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
+          globIgnores: ['assets/aistudio/**', 'assets/stickers/**', 'src/assets/**'],
+          cleanupOutdatedCaches: true,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/stickers\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'stickers-cache',
+                expiration: {
+                  maxEntries: 500,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/src\/assets\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cover-textures-cache',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /\/api\/bible\/chapter.*/i,
               handler: 'NetworkFirst',
@@ -56,6 +88,34 @@ export default defineConfig(() => {
                 cacheName: 'bible-chapters-cache',
                 expiration: {
                   maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/bible\.helloao\.org\/.*/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'helloao-chapters-cache',
+                expiration: {
+                  maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/bible-api\.com\/.*/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'bibleapi-chapters-cache',
+                expiration: {
+                  maxEntries: 100,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
@@ -95,7 +155,7 @@ export default defineConfig(() => {
         },
         devOptions: {
           enabled: true,
-          type: 'module',
+          type: 'classic',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

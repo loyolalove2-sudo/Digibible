@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { MonitorSmartphone, TabletSmartphone, X } from 'lucide-react';
+import { ExternalLink, MonitorSmartphone, TabletSmartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isEmbedded, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
   if (isInstalled) {
@@ -17,6 +17,8 @@ export function PWAInstallButton() {
     }
     setShowGuide(true);
   };
+
+  const currentHref = typeof window !== 'undefined' ? window.location.href : '/';
 
   return (
     <>
@@ -69,17 +71,34 @@ export function PWAInstallButton() {
               </button>
             </div>
 
+            {isEmbedded && (
+              <div className="mt-4 rounded-xl border border-[#D8CFC0] bg-[#EFE9DC]/65 p-3.5 text-xs text-[#3F453F] space-y-2.5">
+                <p>
+                  You are viewing Digible inside an embedded preview frame. Browsers only allow app installation from a full browser tab.
+                </p>
+                <a
+                  href={currentHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2F4A37] px-3 py-2 text-xs font-medium text-[#FBF8F3] hover:bg-[#23392A] transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Open in Full Browser Tab</span>
+                </a>
+              </div>
+            )}
+
             {isIOS ? (
               <ol className="mt-4 space-y-2.5 text-sm text-[#3F453F] list-decimal list-inside">
-                <li>Open Digible directly in <strong>Safari</strong> (outside any embedded viewer).</li>
+                <li>Open your Digible link directly in <strong>Safari</strong>.</li>
                 <li>Tap the <strong>Share</strong> icon in the toolbar.</li>
                 <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
               </ol>
             ) : (
               <ol className="mt-4 space-y-2.5 text-sm text-[#3F453F] list-decimal list-inside">
-                <li>Open Digible directly in <strong>Google Chrome</strong> on your Android tablet (not inside an embedded preview frame).</li>
+                <li>Open your HTTPS site (such as your Netlify URL) directly in <strong>Google Chrome</strong>, outside Incognito or in-app browsers.</li>
                 <li>Tap the <strong>three-dot menu (⋮)</strong> in the top-right corner of Chrome.</li>
-                <li>Tap <strong>Add to Home screen</strong> (or <strong>Install app</strong>) and confirm <strong>Install</strong>.</li>
+                <li>Tap <strong>Add to Home screen</strong>, then choose <strong>Install</strong> (or <strong>Install app</strong>).</li>
               </ol>
             )}
 
