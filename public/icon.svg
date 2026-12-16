@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#4E6E58" />
+  <rect x="34" y="34" width="444" height="444" rx="88" stroke="#D8C392" stroke-opacity="0.45" stroke-width="5" />
+  <!-- Open Journal Book -->
+  <path d="M104 164 C156 142, 214 148, 256 178 C298 148, 356 142, 408 164 V360 C356 340, 298 346, 256 376 C214 346, 156 340, 104 360 Z" fill="#FBF8F3" stroke="#2D4234" stroke-width="10" stroke-linejoin="round" />
+  <line x1="256" y1="178" x2="256" y2="376" stroke="#C9BFA9" stroke-width="7" />
+  <!-- Scripture lines on left page -->
+  <line x1="138" y1="210" x2="222" y2="206" stroke="#8C978B" stroke-width="8" stroke-linecap="round" />
+  <line x1="138" y1="240" x2="222" y2="236" stroke="#8C978B" stroke-width="8" stroke-linecap="round" />
+  <line x1="138" y1="270" x2="210" y2="267" stroke="#8C978B" stroke-width="8" stroke-linecap="round" />
+  <line x1="138" y1="300" x2="222" y2="296" stroke="#8C978B" stroke-width="8" stroke-linecap="round" />
+  <!-- Botanical eucalyptus sprig on right journaling page -->
+  <path d="M294 316 C316 276, 336 244, 366 202" stroke="#4E6E58" stroke-width="8" stroke-linecap="round" />
+  <ellipse cx="308" cy="284" rx="18" ry="10" transform="rotate(-38 308 284)" fill="#8BA88E" stroke="#395241" stroke-width="5" />
+  <ellipse cx="342" cy="272" rx="17" ry="9.5" transform="rotate(24 342 272)" fill="#AEC3AE" stroke="#395241" stroke-width="5" />
+  <ellipse cx="326" cy="244" rx="17" ry="9.5" transform="rotate(-42 326 244)" fill="#8BA88E" stroke="#395241" stroke-width="5" />
+  <ellipse cx="358" cy="232" rx="15" ry="9" transform="rotate(22 358 232)" fill="#D8C392" stroke="#395241" stroke-width="5" />
+  <!-- Satin Bookmark Ribbon -->
+  <path d="M242 368 V424 L256 408 L270 424 V368 Z" fill="#C98486" />
+</svg>

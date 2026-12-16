@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-serif: "Lora", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #f4efe6;
+    color: #1f2421;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #f4efe6;
+  }
+}
+
+.paper-dotted {
+  background-image: radial-gradient(rgba(94, 100, 93, 0.22) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.paper-lined {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 27px,
+    rgba(94, 100, 93, 0.15) 28px
+  );
+  background-size: 100% 28px;
+}
+
+.book-gutter-left {
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 88%,
+    rgba(40, 34, 26, 0.045) 96%,
+    rgba(40, 34, 26, 0.11) 100%
+  );
+}
+
+.book-gutter-right {
+  background: linear-gradient(
+    to left,
+    rgba(255, 255, 255, 0) 88%,
+    rgba(40, 34, 26, 0.04) 96%,
+    rgba(40, 34, 26, 0.095) 100%
+  );
+}
+
+.book-perspective {
+  perspective: 2400px;
+}
+
+@keyframes pageTurnForward {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 0.98;
+  }
+  55% {
+    transform: rotateY(-95deg);
+    opacity: 0.92;
+  }
+  100% {
+    transform: rotateY(-180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pageTurnBackward {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 0.98;
+  }
+  55% {
+    transform: rotateY(95deg);
+    opacity: 0.92;
+  }
+  100% {
+    transform: rotateY(180deg);
+    opacity: 0;
+  }
+}
+
+.animate-page-turn-next {
+  transform-origin: left center;
+  animation: pageTurnForward 420ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  backface-visibility: hidden;
+}
+
+.animate-page-turn-prev {
+  transform-origin: right center;
+  animation: pageTurnBackward 420ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

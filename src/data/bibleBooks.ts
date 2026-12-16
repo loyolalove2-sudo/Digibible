@@ -1,0 +1,191 @@
+import { BibleBookMeta, BibleChapterData, TranslationInfo } from '../types/digible';
+
+export const TRANSLATIONS: TranslationInfo[] = [
+  {
+    code: 'BSB',
+    name: 'Berean Standard Bible',
+    shortDescription: 'Clear, modern English translation ideal for devotional reading',
+  },
+  {
+    code: 'WEB',
+    name: 'World English Bible',
+    shortDescription: 'Contemporary public-domain translation with natural phrasing',
+  },
+  {
+    code: 'KJV',
+    name: 'King James Version',
+    shortDescription: 'Classic historic English literary translation',
+  },
+  {
+    code: 'ASV',
+    name: 'American Standard Version',
+    shortDescription: 'Literal classic study translation from 1901',
+  },
+  {
+    code: 'BBE',
+    name: 'Bible in Basic English',
+    shortDescription: 'Accessible everyday English vocabulary',
+  },
+  {
+    code: 'NIV',
+    name: 'New International Version',
+    shortDescription: 'Requires licensed API.Bible key in server environment',
+    requiresKey: true,
+  },
+];
+
+export const BIBLE_BOOKS: BibleBookMeta[] = [
+  // Old Testament (39)
+  { code: 'GEN', name: 'Genesis', testament: 'OT', chapters: 50, category: 'Law' },
+  { code: 'EXO', name: 'Exodus', testament: 'OT', chapters: 40, category: 'Law' },
+  { code: 'LEV', name: 'Leviticus', testament: 'OT', chapters: 27, category: 'Law' },
+  { code: 'NUM', name: 'Numbers', testament: 'OT', chapters: 36, category: 'Law' },
+  { code: 'DEU', name: 'Deuteronomy', testament: 'OT', chapters: 34, category: 'Law' },
+  { code: 'JOS', name: 'Joshua', testament: 'OT', chapters: 24, category: 'History' },
+  { code: 'JDG', name: 'Judges', testament: 'OT', chapters: 21, category: 'History' },
+  { code: 'RUT', name: 'Ruth', testament: 'OT', chapters: 4, category: 'History' },
+  { code: '1SA', name: '1 Samuel', testament: 'OT', chapters: 31, category: 'History' },
+  { code: '2SA', name: '2 Samuel', testament: 'OT', chapters: 24, category: 'History' },
+  { code: '1KI', name: '1 Kings', testament: 'OT', chapters: 22, category: 'History' },
+  { code: '2KI', name: '2 Kings', testament: 'OT', chapters: 25, category: 'History' },
+  { code: '1CH', name: '1 Chronicles', testament: 'OT', chapters: 29, category: 'History' },
+  { code: '2CH', name: '2 Chronicles', testament: 'OT', chapters: 36, category: 'History' },
+  { code: 'EZR', name: 'Ezra', testament: 'OT', chapters: 10, category: 'History' },
+  { code: 'NEH', name: 'Nehemiah', testament: 'OT', chapters: 13, category: 'History' },
+  { code: 'EST', name: 'Esther', testament: 'OT', chapters: 10, category: 'History' },
+  { code: 'JOB', name: 'Job', testament: 'OT', chapters: 42, category: 'Poetry' },
+  { code: 'PSA', name: 'Psalms', testament: 'OT', chapters: 150, category: 'Poetry' },
+  { code: 'PRO', name: 'Proverbs', testament: 'OT', chapters: 31, category: 'Poetry' },
+  { code: 'ECC', name: 'Ecclesiastes', testament: 'OT', chapters: 12, category: 'Poetry' },
+  { code: 'SNG', name: 'Song of Solomon', testament: 'OT', chapters: 8, category: 'Poetry' },
+  { code: 'ISA', name: 'Isaiah', testament: 'OT', chapters: 66, category: 'Major Prophets' },
+  { code: 'JER', name: 'Jeremiah', testament: 'OT', chapters: 52, category: 'Major Prophets' },
+  { code: 'LAM', name: 'Lamentations', testament: 'OT', chapters: 5, category: 'Major Prophets' },
+  { code: 'EZK', name: 'Ezekiel', testament: 'OT', chapters: 48, category: 'Major Prophets' },
+  { code: 'DAN', name: 'Daniel', testament: 'OT', chapters: 12, category: 'Major Prophets' },
+  { code: 'HOS', name: 'Hosea', testament: 'OT', chapters: 14, category: 'Minor Prophets' },
+  { code: 'JOL', name: 'Joel', testament: 'OT', chapters: 3, category: 'Minor Prophets' },
+  { code: 'AMO', name: 'Amos', testament: 'OT', chapters: 9, category: 'Minor Prophets' },
+  { code: 'OBA', name: 'Obadiah', testament: 'OT', chapters: 1, category: 'Minor Prophets' },
+  { code: 'JON', name: 'Jonah', testament: 'OT', chapters: 4, category: 'Minor Prophets' },
+  { code: 'MIC', name: 'Micah', testament: 'OT', chapters: 7, category: 'Minor Prophets' },
+  { code: 'NAM', name: 'Nahum', testament: 'OT', chapters: 3, category: 'Minor Prophets' },
+  { code: 'HAB', name: 'Habakkuk', testament: 'OT', chapters: 3, category: 'Minor Prophets' },
+  { code: 'ZEP', name: 'Zephaniah', testament: 'OT', chapters: 3, category: 'Minor Prophets' },
+  { code: 'HAG', name: 'Haggai', testament: 'OT', chapters: 2, category: 'Minor Prophets' },
+  { code: 'ZEC', name: 'Zechariah', testament: 'OT', chapters: 14, category: 'Minor Prophets' },
+  { code: 'MAL', name: 'Malachi', testament: 'OT', chapters: 4, category: 'Minor Prophets' },
+
+  // New Testament (27)
+  { code: 'MAT', name: 'Matthew', testament: 'NT', chapters: 28, category: 'Gospels' },
+  { code: 'MRK', name: 'Mark', testament: 'NT', chapters: 16, category: 'Gospels' },
+  { code: 'LUK', name: 'Luke', testament: 'NT', chapters: 24, category: 'Gospels' },
+  { code: 'JHN', name: 'John', testament: 'NT', chapters: 21, category: 'Gospels' },
+  { code: 'ACT', name: 'Acts', testament: 'NT', chapters: 28, category: 'History' },
+  { code: 'ROM', name: 'Romans', testament: 'NT', chapters: 16, category: 'Epistles' },
+  { code: '1CO', name: '1 Corinthians', testament: 'NT', chapters: 16, category: 'Epistles' },
+  { code: '2CO', name: '2 Corinthians', testament: 'NT', chapters: 13, category: 'Epistles' },
+  { code: 'GAL', name: 'Galatians', testament: 'NT', chapters: 6, category: 'Epistles' },
+  { code: 'EPH', name: 'Ephesians', testament: 'NT', chapters: 6, category: 'Epistles' },
+  { code: 'PHP', name: 'Philippians', testament: 'NT', chapters: 4, category: 'Epistles' },
+  { code: 'COL', name: 'Colossians', testament: 'NT', chapters: 4, category: 'Epistles' },
+  { code: '1TH', name: '1 Thessalonians', testament: 'NT', chapters: 5, category: 'Epistles' },
+  { code: '2TH', name: '2 Thessalonians', testament: 'NT', chapters: 3, category: 'Epistles' },
+  { code: '1TI', name: '1 Timothy', testament: 'NT', chapters: 6, category: 'Epistles' },
+  { code: '2TI', name: '2 Timothy', testament: 'NT', chapters: 4, category: 'Epistles' },
+  { code: 'TIT', name: 'Titus', testament: 'NT', chapters: 3, category: 'Epistles' },
+  { code: 'PHM', name: 'Philemon', testament: 'NT', chapters: 1, category: 'Epistles' },
+  { code: 'HEB', name: 'Hebrews', testament: 'NT', chapters: 13, category: 'Epistles' },
+  { code: 'JAS', name: 'James', testament: 'NT', chapters: 5, category: 'Epistles' },
+  { code: '1PE', name: '1 Peter', testament: 'NT', chapters: 5, category: 'Epistles' },
+  { code: '2PE', name: '2 Peter', testament: 'NT', chapters: 3, category: 'Epistles' },
+  { code: '1JN', name: '1 John', testament: 'NT', chapters: 5, category: 'Epistles' },
+  { code: '2JN', name: '2 John', testament: 'NT', chapters: 1, category: 'Epistles' },
+  { code: '3JN', name: '3 John', testament: 'NT', chapters: 1, category: 'Epistles' },
+  { code: 'JUD', name: 'Jude', testament: 'NT', chapters: 1, category: 'Epistles' },
+  { code: 'REV', name: 'Revelation', testament: 'NT', chapters: 22, category: 'Prophecy' },
+];
+
+export function getBookMeta(code: string): BibleBookMeta {
+  return (
+    BIBLE_BOOKS.find((b) => b.code === code) ??
+    BIBLE_BOOKS.find((b) => b.code === 'PSA')!
+  );
+}
+
+// Offline bundled fallback chapters so Digible always opens cleanly with zero broken states
+export const BUNDLED_CHAPTERS: Record<string, BibleChapterData> = {
+  'BSB:PSA:23': {
+    translation: 'BSB',
+    bookCode: 'PSA',
+    bookName: 'Psalms',
+    chapter: 23,
+    source: 'fallback',
+    verses: [
+      { number: 1, heading: 'The Good Shepherd', text: 'The LORD is my shepherd; I shall not want.' },
+      { number: 2, text: 'He makes me lie down in green pastures; He leads me beside quiet waters.' },
+      { number: 3, text: 'He restores my soul; He guides me in the paths of righteousness for the sake of His name.' },
+      { number: 4, text: 'Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.' },
+      { number: 5, text: 'You prepare a table before me in the presence of my enemies. You anoint my head with oil; my cup overflows.' },
+      { number: 6, text: 'Surely goodness and mercy will follow me all the days of my life, and I will dwell in the house of the LORD forever.' },
+    ],
+  },
+  'WEB:PSA:23': {
+    translation: 'WEB',
+    bookCode: 'PSA',
+    bookName: 'Psalms',
+    chapter: 23,
+    source: 'fallback',
+    verses: [
+      { number: 1, heading: 'A Psalm by David', text: 'Yahweh is my shepherd: I shall lack nothing.' },
+      { number: 2, text: 'He makes me lie down in green pastures. He leads me beside still waters.' },
+      { number: 3, text: 'He restores my soul. He guides me in the paths of righteousness for his name’s sake.' },
+      { number: 4, text: 'Even though I walk through the valley of the shadow of death, I will fear no evil, for you are with me. Your rod and your staff, they comfort me.' },
+      { number: 5, text: 'You prepare a table before me in the presence of my enemies. You anoint my head with oil. My cup runs over.' },
+      { number: 6, text: 'Surely goodness and loving kindness shall follow me all the days of my life, and I will dwell in Yahweh’s house forever.' },
+    ],
+  },
+  'KJV:PSA:23': {
+    translation: 'KJV',
+    bookCode: 'PSA',
+    bookName: 'Psalms',
+    chapter: 23,
+    source: 'fallback',
+    verses: [
+      { number: 1, heading: 'A Psalm of David', text: 'The LORD is my shepherd; I shall not want.' },
+      { number: 2, text: 'He maketh me to lie down in green pastures: he leadeth me beside the still waters.' },
+      { number: 3, text: 'He restoreth my soul: he leadeth me in the paths of righteousness for his name’s sake.' },
+      { number: 4, text: 'Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.' },
+      { number: 5, text: 'Thou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.' },
+      { number: 6, text: 'Surely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the LORD for ever.' },
+    ],
+  },
+  'BSB:JHN:3': {
+    translation: 'BSB',
+    bookCode: 'JHN',
+    bookName: 'John',
+    chapter: 3,
+    source: 'fallback',
+    verses: [
+      { number: 1, heading: 'Jesus and Nicodemus', text: 'Now there was a man of the Pharisees named Nicodemus, a leader of the Jews.' },
+      { number: 2, text: 'He came to Jesus at night and said, "Rabbi, we know that You are a teacher who has come from God. For no one could perform the signs You are doing if God were not with him."' },
+      { number: 3, text: 'Jesus replied, "Truly, truly, I tell you, no one can see the kingdom of God unless he is born again."' },
+      { number: 16, heading: 'For God So Loved the World', text: 'For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life.' },
+      { number: 17, text: 'For God did not send His Son into the world to condemn the world, but to save the world through Him.' },
+    ],
+  },
+  'BSB:GEN:1': {
+    translation: 'BSB',
+    bookCode: 'GEN',
+    bookName: 'Genesis',
+    chapter: 1,
+    source: 'fallback',
+    verses: [
+      { number: 1, heading: 'The Creation', text: 'In the beginning God created the heavens and the earth.' },
+      { number: 2, text: 'Now the earth was formless and void, and darkness was over the surface of the deep. And the Spirit of God was hovering over the surface of the waters.' },
+      { number: 3, text: 'And God said, "Let there be light," and there was light.' },
+      { number: 4, text: 'And God saw that the light was good, and He separated the light from the darkness.' },
+      { number: 5, text: 'God called the light "day," and the darkness He called "night." And there was evening, and there was morning—the first day.' },
+    ],
+  },
+};
