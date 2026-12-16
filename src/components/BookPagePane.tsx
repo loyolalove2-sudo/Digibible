@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   MessageSquarePlus,
@@ -10,8 +11,11 @@ import {
 } from 'lucide-react';
 import { HIGHLIGHT_COLORS, NOTE_PAPER_STYLES } from '../data/craftAssets';
 import { STICKER_META_MAP } from '../data/stickerLibrary';
+import { getShortBookName } from '../data/yearlyPlan';
 import {
+  BibleChapterData,
   BibleVerse,
+  DailyPlanReading,
   DrawTool,
   DrawingStroke,
   HighlightColorId,
@@ -19,6 +23,8 @@ import {
   NotePaperStyle,
   PhotoKeepsake,
   PlacedSticker,
+  PlanChapterRef,
+  PlanSectionKind,
   StudioToolMode,
   TranslationCode,
   VerseHighlight,
@@ -39,6 +45,22 @@ interface BookPagePaneProps {
   verses: BibleVerse[];
   compareVerses?: BibleVerse[];
   highlights: Record<number, VerseHighlight>;
+  // 1-Year Daily Plan mode props
+  planReading?: DailyPlanReading;
+  planChapters?: Record<string, BibleChapterData>;
+  comparePlanChapters?: Record<string, BibleChapterData>;
+  sectionHighlights?: Record<string, VerseHighlight>;
+  completedSections?: PlanSectionKind[];
+  selectedSectionVerseKey?: string | null;
+  onSelectSectionVerse?: (verseKey: string | null) => void;
+  onToggleSectionHighlight?: (
+    verseKey: string,
+    verseNum: number,
+    color: HighlightColorId
+  ) => void;
+  onClearSectionHighlight?: (verseKey: string) => void;
+  onToggleSectionComplete?: (section: PlanSectionKind) => void;
+
   notes: MarginNote[];
   strokes: DrawingStroke[];
   stickers: PlacedSticker[];
@@ -59,7 +81,7 @@ interface BookPagePaneProps {
   onSelectVerse: (verseNum: number | null) => void;
   onToggleHighlight: (verseNum: number, color: HighlightColorId) => void;
   onClearHighlight: (verseNum: number) => void;
-  onAddNote: (pageIndex: number, verse?: number) => void;
+  onAddNote: (pageIndex: number, verse?: number, verseRef?: string) => void;
   onUpdateNote: (id: string, patch: Partial<MarginNote>) => void;
   onDeleteNote: (id: string) => void;
   onUpdateSticker: (id: string, patch: Partial<PlacedSticker>) => void;
@@ -85,6 +107,16 @@ export function BookPagePane({
   verses,
   compareVerses,
   highlights,
+  planReading,
+  planChapters,
+  comparePlanChapters,
+  sectionHighlights,
+  completedSections,
+  selectedSectionVerseKey,
+  onSelectSectionVerse,
+  onToggleSectionHighlight,
+  onClearSectionHighlight,
+  onToggleSectionComplete,
   notes,
   strokes,
   stickers,
@@ -119,6 +151,8 @@ export function BookPagePane({
   onFlipNext,
   onFallbackTranslation,
 }: BookPagePaneProps) {
+  const [sectionFilter, setSectionFilter] = useState<'all' | PlanSectionKind>('all');
+  const scriptureScrollRef = useRef<HTMLDivElement | null>(null);
   const journalAreaRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     kind: 'note' | 'sticker' | 'photo';
@@ -191,9 +225,53 @@ export function BookPagePane({
         : `vv. ${verses[0].number}–${verses[verses.length - 1].number}`
       : 'Reflections';
 
+  const doneSet = new Set<PlanSectionKind>(completedSections ?? []);
+
+  const planSections: {
+    id: PlanSectionKind;
+    title: string;
+    shortTab: string;
+    refs: PlanChapterRef[];
+  }[] = planReading
+    ? [
+        {
+          id: 'ot',
+          title: `Old Testament · ${planReading.ot.length} Ch.`,
+          shortTab: `OT(${planReading.ot.length})`,
+          refs: planReading.ot,
+        },
+        {
+          id: 'nt',
+          title:
+            planReading.nt.length > 1
+              ? `New Testament · ${planReading.nt.length} Ch.`
+              : 'New Testament · 1 Ch.',
+          shortTab: planReading.nt.length > 1 ? `NT(${planReading.nt.length})` : 'NT',
+          refs: planReading.nt,
+        },
+        {
+          id: 'psalm',
+          title: 'Psalm · 1 Ch.',
+          shortTab: 'Ps',
+          refs: [planReading.psalm],
+        },
+        {
+          id: 'proverb',
+          title: 'Proverb · 1 Ch.',
+          shortTab: 'Pr',
+          refs: [planReading.proverb],
+        },
+      ]
+    : [];
+
+  const visiblePlanSections =
+    sectionFilter === 'all'
+      ? planSections
+      : planSections.filter((s) => s.id === sectionFilter);
+
   return (
     <section
-      aria-label={`Book page ${pageIndex + 1}`}
+      aria-label={planReading ? `Day ${planReading.day} page` : `Book page ${pageIndex + 1}`}
       onPointerDown={onActivatePage}
       className={`relative flex flex-col h-[760px] lg:h-[800px] bg-[#FBF8F3] ${
         side === 'left'
@@ -202,27 +280,50 @@ export function BookPagePane({
       } ${isActivePage ? 'ring-1 ring-inset ring-[#4E6E58]/25' : ''}`}
     >
       {/* Running Book Page Header */}
-      <header className="relative z-30 px-5 sm:px-6 py-3 border-b border-[#EAE3D5] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 text-xs text-[#5E645D] min-w-0">
-          <span className="font-display text-sm font-semibold text-[#1F2421] truncate">
-            {bookName} {chapterNum}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums">{verseRangeLabel}</span>
-          <span aria-hidden="true">·</span>
-          <span>{translation}</span>
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums">
-            p. {pageIndex + 1}/{totalPages}
-          </span>
-        </div>
+      <header className="relative z-30 px-4 sm:px-5 py-2.5 border-b border-[#EAE3D5] flex items-center justify-between gap-2 shrink-0">
+        {planReading ? (
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs text-[#5E645D]">
+              <span className="font-display text-sm font-semibold text-[#1F2421] whitespace-nowrap">
+                Day {planReading.day} / 365
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{translation}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums text-[#4E6E58] font-medium">
+                {doneSet.size}/4 read
+              </span>
+            </div>
+            <p className="text-[11px] text-[#5E645D] truncate">
+              {planReading.summaryLabel}
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-xs text-[#5E645D] min-w-0">
+            <span className="font-display text-sm font-semibold text-[#1F2421] truncate">
+              {bookName} {chapterNum}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{verseRangeLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{translation}</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              p. {pageIndex + 1}/{totalPages}
+            </span>
+          </div>
+        )}
 
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onActivatePage();
-            onAddNote(pageIndex, verses[0]?.number);
+            if (planReading) {
+              onAddNote(pageIndex, undefined, `Day ${planReading.day}`);
+            } else {
+              onAddNote(pageIndex, verses[0]?.number);
+            }
           }}
           className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#F1ECE1] hover:bg-[#E4DCCB] text-[#2F4A37] text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0"
         >
@@ -231,172 +332,415 @@ export function BookPagePane({
         </button>
       </header>
 
-      {/* Main Page Body: Left 1/4 Scripture + Right 3/4 Journaling Space on EVERY page */}
+      {/* Main Page Body: Left Scripture Column + Right Journaling Space on EVERY page */}
       <div className="relative flex-1 flex flex-row min-h-0">
-        {/* LEFT SIDE (1/4): CHAPTER & VERSES */}
-        <div className="relative z-20 w-[34%] sm:w-1/4 shrink-0 overflow-y-auto px-3 sm:px-3.5 py-3 border-r border-[#DFD6C5] bg-[#FAF6ED]/85">
-          {loading && (
-            <div className="space-y-2.5 py-2">
-              <div className="h-3 bg-[#EAE2D3] rounded w-3/4 animate-pulse" />
-              <div className="h-3 bg-[#EAE2D3] rounded w-full animate-pulse" />
-              <div className="h-3 bg-[#EAE2D3] rounded w-5/6 animate-pulse" />
-            </div>
-          )}
-
-          {!loading && errorBanner && pageIndex === 0 && (
-            <div className="rounded-xl bg-[#F7F3EA] border border-[#DFD6C5] p-2.5 text-[11px] text-[#3F453F] space-y-2">
-              <p className="font-medium text-[#1F2421]">
-                {translation === 'NIV' ? 'NIV Needs Key' : 'Unavailable'}
-              </p>
-              <p className="leading-relaxed text-[#5E645D]">{errorBanner}</p>
-              {translation === 'NIV' && (
-                <button
-                  type="button"
-                  onClick={onFallbackTranslation}
-                  className="w-full py-1.5 px-2 rounded-lg bg-[#4E6E58] text-[#FBF8F3] text-[11px] font-medium hover:bg-[#415D4A] transition-colors"
-                >
-                  Use BSB
-                </button>
-              )}
-            </div>
-          )}
-
-          {!loading && !errorBanner && verses.length === 0 && (
-            <div className="py-2">
-              <p className="font-display text-sm font-medium text-[#1F2421]">
-                {bookName} {chapterNum}
-              </p>
-              <p className="mt-1 text-[11px] text-[#5E645D] leading-relaxed">
-                Extended chapter study &amp; prayer notes
-              </p>
-            </div>
-          )}
-
-          {!loading && !errorBanner && verses.length > 0 && (
-            <div className="font-serif text-[12px] sm:text-[13px] leading-[1.6] text-[#232824] space-y-1.5">
-              {verses.map((verse) => {
-                const hl = highlights[verse.number];
-                const hlTheme = hl ? HIGHLIGHT_COLORS[hl.color] : null;
-                const isSelected = selectedVerse === verse.number;
-                const compareVerse = compareVerses?.find(
-                  (cv) => cv.number === verse.number
-                );
-                const linkedNotesCount = notes.filter(
-                  (n) => n.verse === verse.number
-                ).length;
-
+        {/* LEFT SIDE: SCRIPTURE */}
+        <div
+          ref={scriptureScrollRef}
+          className={`relative z-20 shrink-0 overflow-y-auto border-r border-[#DFD6C5] bg-[#FAF6ED]/85 ${
+            planReading ? 'w-[38%] sm:w-[29%]' : 'w-[34%] sm:w-1/4'
+          }`}
+        >
+          {/* Sticky 1-Year Plan Section Tabs */}
+          {planReading && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="sticky top-0 z-30 bg-[#FAF6ED]/96 backdrop-blur-xs border-b border-[#E4DDD0] px-2 py-1.5 flex flex-wrap items-center gap-1"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSectionFilter('all');
+                  scriptureScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors ${
+                  sectionFilter === 'all'
+                    ? 'bg-[#4E6E58] text-white'
+                    : 'text-[#5E645D] hover:bg-[#EAE2D3]'
+                }`}
+              >
+                All ({planReading.allChapters.length})
+              </button>
+              {planSections.map((sec) => {
+                const isDone = doneSet.has(sec.id);
+                const isActive = sectionFilter === sec.id;
                 return (
-                  <div key={verse.number}>
-                    {verse.heading && (
-                      <h3 className="font-display text-xs font-medium text-[#4E6E58] mt-1 mb-0.5">
-                        {verse.heading}
-                      </h3>
-                    )}
-
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        if (toolMode === 'draw') return;
-                        e.stopPropagation();
-                        onActivatePage();
-                        onSelectVerse(isSelected ? null : verse.number);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onSelectVerse(isSelected ? null : verse.number);
-                        }
-                      }}
-                      className={`rounded-md px-1 py-0.5 -mx-1 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6E58] ${
-                        isSelected ? 'ring-1 ring-[#4E6E58]/40 bg-[#F3EFE4]' : ''
-                      }`}
-                      style={hlTheme ? { backgroundColor: hlTheme.bg } : undefined}
-                    >
-                      <sup className="font-sans text-[9.5px] font-semibold text-[#6F786E] mr-1 tabular-nums select-none">
-                        {verse.number}
-                      </sup>
-                      <span>{verse.text}</span>
-                      {linkedNotesCount > 0 && (
-                        <span className="ml-1 font-sans text-[9.5px] text-[#4E6E58] underline decoration-dotted">
-                          [{linkedNotesCount}]
-                        </span>
-                      )}
-                    </div>
-
-                    {compareVerse && (
-                      <p className="mt-0.5 ml-1.5 text-[11.5px] leading-relaxed text-[#5E645D] font-serif italic">
-                        <span className="font-sans not-italic text-[9px] font-semibold mr-1">
-                          {compareTranslation}
-                        </span>
-                        {compareVerse.text}
-                      </p>
-                    )}
-
-                    {isSelected && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="my-1.5 p-1.5 rounded-xl bg-white border border-[#DED6C6] shadow-sm flex flex-wrap items-center gap-1 font-sans relative z-30"
-                      >
-                        {(Object.keys(HIGHLIGHT_COLORS) as HighlightColorId[]).map(
-                          (colorId) => {
-                            const swatch = HIGHLIGHT_COLORS[colorId];
-                            const active = hl?.color === colorId;
-                            return (
-                              <button
-                                key={colorId}
-                                type="button"
-                                title={swatch.name}
-                                aria-label={`Highlight ${swatch.name}`}
-                                onClick={() => onToggleHighlight(verse.number, colorId)}
-                                className={`w-5 h-5 rounded-full border transition-transform ${
-                                  active
-                                    ? 'border-[#1F2421] scale-110'
-                                    : 'border-white hover:scale-105'
-                                }`}
-                                style={{ backgroundColor: swatch.swatch }}
-                              />
-                            );
-                          }
-                        )}
-                        {hl && (
-                          <button
-                            type="button"
-                            onClick={() => onClearHighlight(verse.number)}
-                            className="px-1.5 py-0.5 text-[10px] text-[#7D6668] hover:text-[#1F2421] rounded hover:bg-[#F5EFE6]"
-                          >
-                            Clear
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onAddNote(pageIndex, verse.number)}
-                          className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#EEF3EE] text-[#2F4A37] text-[10.5px] font-medium inline-flex items-center justify-center gap-1 hover:bg-[#E0EAE0]"
-                        >
-                          <MessageSquarePlus className="w-3 h-3" aria-hidden="true" />
-                          <span>Note v.{verse.number}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => {
+                      setSectionFilter(sec.id);
+                      scriptureScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`px-1.5 py-1 rounded-md text-[10.5px] font-medium inline-flex items-center gap-0.5 transition-colors ${
+                      isActive
+                        ? 'bg-[#4E6E58] text-white'
+                        : isDone
+                        ? 'bg-[#E5EFE6] text-[#2F4A37]'
+                        : 'text-[#5E645D] hover:bg-[#EAE2D3]'
+                    }`}
+                  >
+                    <span>{sec.shortTab}</span>
+                    {isDone && <Check className="w-2.5 h-2.5" aria-hidden="true" />}
+                  </button>
                 );
               })}
             </div>
           )}
+
+          <div className="px-3 sm:px-3.5 py-3">
+            {loading && (
+              <div className="space-y-2.5 py-2">
+                <div className="h-3 bg-[#EAE2D3] rounded w-3/4 animate-pulse" />
+                <div className="h-3 bg-[#EAE2D3] rounded w-full animate-pulse" />
+                <div className="h-3 bg-[#EAE2D3] rounded w-5/6 animate-pulse" />
+                <div className="h-3 bg-[#EAE2D3] rounded w-2/3 animate-pulse" />
+              </div>
+            )}
+
+            {!loading && errorBanner && (planReading || pageIndex === 0) && (
+              <div className="rounded-xl bg-[#F7F3EA] border border-[#DFD6C5] p-2.5 text-[11px] text-[#3F453F] space-y-2">
+                <p className="font-medium text-[#1F2421]">
+                  {translation === 'NIV' ? 'NIV Needs Key' : 'Unavailable'}
+                </p>
+                <p className="leading-relaxed text-[#5E645D]">{errorBanner}</p>
+                {translation === 'NIV' && (
+                  <button
+                    type="button"
+                    onClick={onFallbackTranslation}
+                    className="w-full py-1.5 px-2 rounded-lg bg-[#4E6E58] text-[#FBF8F3] text-[11px] font-medium hover:bg-[#415D4A] transition-colors"
+                  >
+                    Use BSB
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* 1-YEAR DAILY PLAN: ALL 4 SECTIONS ON EVERY PAGE */}
+            {!loading && !errorBanner && planReading && (
+              <div className="space-y-5">
+                {visiblePlanSections.map((sec) => {
+                  const isDone = doneSet.has(sec.id);
+                  return (
+                    <div key={sec.id} className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-1.5 pb-1 border-b border-[#DFD6C5]">
+                        <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4E6E58]">
+                          {sec.title}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onActivatePage();
+                            onToggleSectionComplete?.(sec.id);
+                          }}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium inline-flex items-center gap-0.5 transition-colors ${
+                            isDone
+                              ? 'bg-[#4E6E58] text-white'
+                              : 'bg-[#ECE4D4] text-[#4A5049] hover:bg-[#DFD6C5]'
+                          }`}
+                        >
+                          <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>{isDone ? 'Read' : 'Done'}</span>
+                        </button>
+                      </div>
+
+                      {sec.refs.map((ref) => {
+                        const chKey = `${ref.bookCode}:${ref.chapter}`;
+                        const chData = planChapters?.[chKey];
+                        const cmpData = comparePlanChapters?.[chKey];
+                        const shortName = getShortBookName(ref.bookCode, ref.bookName);
+
+                        return (
+                          <div key={chKey} className="space-y-1">
+                            <div className="flex items-baseline justify-between gap-1 pt-0.5">
+                              <h3 className="font-display text-xs font-semibold text-[#1F2421]">
+                                {ref.bookName} {ref.chapter}
+                              </h3>
+                              {ref.passNumber > 1 && (
+                                <span className="text-[9.5px] font-sans text-[#7D847B]">
+                                  Pass {ref.passNumber}
+                                </span>
+                              )}
+                            </div>
+
+                            {!chData ? (
+                              <p className="text-[11px] text-[#7D847B] italic py-1">
+                                Chapter unavailable offline.
+                              </p>
+                            ) : (
+                              <div className="font-serif text-[11.5px] sm:text-[12.5px] leading-[1.58] text-[#232824] space-y-1">
+                                {chData.verses.map((verse) => {
+                                  const vKey = `${ref.bookCode}:${ref.chapter}:${verse.number}`;
+                                  const hl = sectionHighlights?.[vKey];
+                                  const hlTheme = hl ? HIGHLIGHT_COLORS[hl.color] : null;
+                                  const isSelected = selectedSectionVerseKey === vKey;
+                                  const compareVerse = cmpData?.verses.find(
+                                    (cv) => cv.number === verse.number
+                                  );
+                                  const refLabel = `${shortName} ${ref.chapter}:${verse.number}`;
+                                  const linkedNotesCount = notes.filter(
+                                    (n) => n.verseRef === refLabel
+                                  ).length;
+
+                                  return (
+                                    <div key={vKey}>
+                                      {verse.heading && (
+                                        <h4 className="font-display text-[11px] font-medium text-[#4E6E58] mt-1 mb-0.5">
+                                          {verse.heading}
+                                        </h4>
+                                      )}
+
+                                      <div
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={(e) => {
+                                          if (toolMode === 'draw') return;
+                                          e.stopPropagation();
+                                          onActivatePage();
+                                          onSelectSectionVerse?.(isSelected ? null : vKey);
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            onSelectSectionVerse?.(isSelected ? null : vKey);
+                                          }
+                                        }}
+                                        className={`rounded-md px-1 py-0.5 -mx-1 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6E58] ${
+                                          isSelected
+                                            ? 'ring-1 ring-[#4E6E58]/40 bg-[#F3EFE4]'
+                                            : ''
+                                        }`}
+                                        style={hlTheme ? { backgroundColor: hlTheme.bg } : undefined}
+                                      >
+                                        <sup className="font-sans text-[9px] font-semibold text-[#6F786E] mr-1 tabular-nums select-none">
+                                          {verse.number}
+                                        </sup>
+                                        <span>{verse.text}</span>
+                                        {linkedNotesCount > 0 && (
+                                          <span className="ml-1 font-sans text-[9px] text-[#4E6E58] underline decoration-dotted">
+                                            [{linkedNotesCount}]
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {compareVerse && (
+                                        <p className="mt-0.5 ml-1.5 text-[11px] leading-relaxed text-[#5E645D] font-serif italic">
+                                          <span className="font-sans not-italic text-[9px] font-semibold mr-1">
+                                            {compareTranslation}
+                                          </span>
+                                          {compareVerse.text}
+                                        </p>
+                                      )}
+
+                                      {isSelected && (
+                                        <div
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="my-1.5 p-1.5 rounded-xl bg-white border border-[#DED6C6] shadow-sm flex flex-wrap items-center gap-1 font-sans relative z-30"
+                                        >
+                                          {(
+                                            Object.keys(HIGHLIGHT_COLORS) as HighlightColorId[]
+                                          ).map((colorId) => {
+                                            const swatch = HIGHLIGHT_COLORS[colorId];
+                                            const active = hl?.color === colorId;
+                                            return (
+                                              <button
+                                                key={colorId}
+                                                type="button"
+                                                title={swatch.name}
+                                                aria-label={`Highlight ${swatch.name}`}
+                                                onClick={() =>
+                                                  onToggleSectionHighlight?.(
+                                                    vKey,
+                                                    verse.number,
+                                                    colorId
+                                                  )
+                                                }
+                                                className={`w-5 h-5 rounded-full border transition-transform ${
+                                                  active
+                                                    ? 'border-[#1F2421] scale-110'
+                                                    : 'border-white hover:scale-105'
+                                                }`}
+                                                style={{ backgroundColor: swatch.swatch }}
+                                              />
+                                            );
+                                          })}
+                                          {hl && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onClearSectionHighlight?.(vKey)}
+                                              className="px-1.5 py-0.5 text-[10px] text-[#7D6668] hover:text-[#1F2421] rounded hover:bg-[#F5EFE6]"
+                                            >
+                                              Clear
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onAddNote(pageIndex, verse.number, refLabel)
+                                            }
+                                            className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#EEF3EE] text-[#2F4A37] text-[10.5px] font-medium inline-flex items-center justify-center gap-1 hover:bg-[#E0EAE0]"
+                                          >
+                                            <MessageSquarePlus
+                                              className="w-3 h-3"
+                                              aria-hidden="true"
+                                            />
+                                            <span>Note {refLabel}</span>
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* CLASSIC SINGLE-CHAPTER MODE */}
+            {!loading && !errorBanner && !planReading && verses.length === 0 && (
+              <div className="py-2">
+                <p className="font-display text-sm font-medium text-[#1F2421]">
+                  {bookName} {chapterNum}
+                </p>
+                <p className="mt-1 text-[11px] text-[#5E645D] leading-relaxed">
+                  Extended chapter study &amp; prayer notes
+                </p>
+              </div>
+            )}
+
+            {!loading && !errorBanner && !planReading && verses.length > 0 && (
+              <div className="font-serif text-[12px] sm:text-[13px] leading-[1.6] text-[#232824] space-y-1.5">
+                {verses.map((verse) => {
+                  const hl = highlights[verse.number];
+                  const hlTheme = hl ? HIGHLIGHT_COLORS[hl.color] : null;
+                  const isSelected = selectedVerse === verse.number;
+                  const compareVerse = compareVerses?.find(
+                    (cv) => cv.number === verse.number
+                  );
+                  const linkedNotesCount = notes.filter(
+                    (n) => n.verse === verse.number
+                  ).length;
+
+                  return (
+                    <div key={verse.number}>
+                      {verse.heading && (
+                        <h3 className="font-display text-xs font-medium text-[#4E6E58] mt-1 mb-0.5">
+                          {verse.heading}
+                        </h3>
+                      )}
+
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          if (toolMode === 'draw') return;
+                          e.stopPropagation();
+                          onActivatePage();
+                          onSelectVerse(isSelected ? null : verse.number);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectVerse(isSelected ? null : verse.number);
+                          }
+                        }}
+                        className={`rounded-md px-1 py-0.5 -mx-1 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4E6E58] ${
+                          isSelected ? 'ring-1 ring-[#4E6E58]/40 bg-[#F3EFE4]' : ''
+                        }`}
+                        style={hlTheme ? { backgroundColor: hlTheme.bg } : undefined}
+                      >
+                        <sup className="font-sans text-[9.5px] font-semibold text-[#6F786E] mr-1 tabular-nums select-none">
+                          {verse.number}
+                        </sup>
+                        <span>{verse.text}</span>
+                        {linkedNotesCount > 0 && (
+                          <span className="ml-1 font-sans text-[9.5px] text-[#4E6E58] underline decoration-dotted">
+                            [{linkedNotesCount}]
+                          </span>
+                        )}
+                      </div>
+
+                      {compareVerse && (
+                        <p className="mt-0.5 ml-1.5 text-[11.5px] leading-relaxed text-[#5E645D] font-serif italic">
+                          <span className="font-sans not-italic text-[9px] font-semibold mr-1">
+                            {compareTranslation}
+                          </span>
+                          {compareVerse.text}
+                        </p>
+                      )}
+
+                      {isSelected && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="my-1.5 p-1.5 rounded-xl bg-white border border-[#DED6C6] shadow-sm flex flex-wrap items-center gap-1 font-sans relative z-30"
+                        >
+                          {(Object.keys(HIGHLIGHT_COLORS) as HighlightColorId[]).map(
+                            (colorId) => {
+                              const swatch = HIGHLIGHT_COLORS[colorId];
+                              const active = hl?.color === colorId;
+                              return (
+                                <button
+                                  key={colorId}
+                                  type="button"
+                                  title={swatch.name}
+                                  aria-label={`Highlight ${swatch.name}`}
+                                  onClick={() => onToggleHighlight(verse.number, colorId)}
+                                  className={`w-5 h-5 rounded-full border transition-transform ${
+                                    active
+                                      ? 'border-[#1F2421] scale-110'
+                                      : 'border-white hover:scale-105'
+                                  }`}
+                                  style={{ backgroundColor: swatch.swatch }}
+                                />
+                              );
+                            }
+                          )}
+                          {hl && (
+                            <button
+                              type="button"
+                              onClick={() => onClearHighlight(verse.number)}
+                              className="px-1.5 py-0.5 text-[10px] text-[#7D6668] hover:text-[#1F2421] rounded hover:bg-[#F5EFE6]"
+                            >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onAddNote(pageIndex, verse.number)}
+                            className="w-full mt-0.5 px-2 py-1 rounded-lg bg-[#EEF3EE] text-[#2F4A37] text-[10.5px] font-medium inline-flex items-center justify-center gap-1 hover:bg-[#E0EAE0]"
+                          >
+                            <MessageSquarePlus className="w-3 h-3" aria-hidden="true" />
+                            <span>Note v.{verse.number}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* RIGHT SIDE (3/4): DEDICATED JOURNALING, WRITING, DOODLING, STICKER & PHOTO CANVAS */}
+        {/* RIGHT SIDE: DEDICATED JOURNALING, WRITING, DOODLING, STICKER & PHOTO CANVAS */}
         <div
           ref={journalAreaRef}
           onPointerMove={handleJournalPointerMove}
           onPointerUp={stopItemDrag}
           onPointerLeave={stopItemDrag}
-          className={`relative w-[66%] sm:w-3/4 flex-1 select-none overflow-hidden bg-[#FBF8F3] ${marginBgClass}`}
+          className={`relative flex-1 select-none overflow-hidden bg-[#FBF8F3] ${marginBgClass}`}
         >
           {/* Quiet Section Label */}
           <div className="px-4 sm:px-6 pt-3 flex items-center justify-between pointer-events-none">
             <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#8B9189]">
-              Journaling Space · 3/4 Page
+              {planReading ? `Day ${planReading.day} Journal Margin` : 'Journaling Space · 3/4 Page'}
             </span>
           </div>
 
@@ -406,8 +750,8 @@ export function BookPagePane({
                 Open Journaling Space
               </p>
               <p className="mt-1 text-xs text-[#9AA097] max-w-xs leading-relaxed">
-                Write notes, doodle with pen or brush, place botanical stickers, or pin
-                polaroid photos on this page.
+                Write notes, doodle with pen or brush, place stickers, or pin polaroid photos on
+                this page.
               </p>
             </div>
           )}
@@ -542,9 +886,9 @@ export function BookPagePane({
                       }
                       className="font-display text-xs sm:text-sm font-semibold text-[#1F2421] bg-transparent focus:outline-none w-full truncate"
                     />
-                    {note.verse && (
+                    {(note.verseRef || note.verse) && (
                       <span className="text-[10.5px] font-medium text-[#4E6E58] shrink-0 tabular-nums">
-                        v.{note.verse}
+                        {note.verseRef ?? `v.${note.verse}`}
                       </span>
                     )}
                   </div>
@@ -684,7 +1028,7 @@ export function BookPagePane({
             );
           })}
 
-          {/* Vector Doodle & Ink Canvas filling the 3/4 journaling space */}
+          {/* Vector Doodle & Ink Canvas filling the journaling space */}
           <DrawingCanvas
             strokes={strokes}
             isDrawingMode={toolMode === 'draw'}

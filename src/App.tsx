@@ -33,6 +33,8 @@ function createEmptySpread(
     bookCode,
     chapter,
     highlights: {},
+    sectionHighlights: {},
+    completedSections: [],
     notes: [],
     strokes: [],
     stickers: [],
@@ -46,6 +48,8 @@ export default function App() {
   const [spreads, setSpreads] = useState<Record<string, ChapterSpread>>({});
   const [activeView, setActiveView] = useState<AppView>('shelf');
   const [activeBibleId, setActiveBibleId] = useState<string>(STARTER_BIBLES[0].id);
+  const [activeReadingMode, setActiveReadingMode] = useState<'plan' | 'chapter'>('plan');
+  const [activeDay, setActiveDay] = useState<number>(1);
   const [activeBookCode, setActiveBookCode] = useState<string>('PSA');
   const [activeChapter, setActiveChapter] = useState<number>(23);
   const [nivConfigured, setNivConfigured] = useState<boolean>(false);
@@ -57,10 +61,13 @@ export default function App() {
   useEffect(() => {
     loadJournalState().then((data) => {
       if (data.bibles.length > 0) {
+        const first = data.bibles[0];
         setBibles(data.bibles);
-        setActiveBibleId(data.bibles[0].id);
-        setActiveBookCode(data.bibles[0].lastBookCode);
-        setActiveChapter(data.bibles[0].lastChapter);
+        setActiveBibleId(first.id);
+        setActiveReadingMode(first.readingMode ?? 'plan');
+        setActiveDay(first.lastDay ?? 1);
+        setActiveBookCode(first.lastBookCode);
+        setActiveChapter(first.lastChapter);
       }
       setSpreads(data.spreads);
       setHydrated(true);
@@ -74,15 +81,25 @@ export default function App() {
   const activeBible =
     bibles.find((b) => b.id === activeBibleId) ?? bibles[0] ?? STARTER_BIBLES[0];
 
-  const activeSpreadId = `${activeBible.id}:${activeBookCode}:${activeChapter}`;
+  const activeSpreadId =
+    activeReadingMode === 'plan'
+      ? `${activeBible.id}:PLAN:${activeDay}`
+      : `${activeBible.id}:${activeBookCode}:${activeChapter}`;
+
   const activeSpread =
     spreads[activeSpreadId] ??
-    createEmptySpread(activeBible.id, activeBookCode, activeChapter);
+    createEmptySpread(
+      activeBible.id,
+      activeReadingMode === 'plan' ? 'PLAN' : activeBookCode,
+      activeReadingMode === 'plan' ? activeDay : activeChapter
+    );
 
   const handleOpenBible = (bibleId: string) => {
     const found = bibles.find((b) => b.id === bibleId);
     if (!found) return;
     setActiveBibleId(found.id);
+    setActiveReadingMode(found.readingMode ?? 'plan');
+    setActiveDay(found.lastDay ?? 1);
     setActiveBookCode(found.lastBookCode);
     setActiveChapter(found.lastChapter);
     setActiveView('reader');
@@ -97,13 +114,16 @@ export default function App() {
     const newEdition: BibleEdition = {
       id: `bible-${Date.now()}`,
       title: 'Evening Reflections',
-      subtitle: 'Botanical Study Journal',
+      subtitle: '1-Year Bible Journal',
       monogram: 'ER',
       paletteId: 'cornflower-mist',
       motif: 'wreath',
       foilColor: '#28362B',
       ribbonColor: '#6D8BA6',
       defaultTranslation: 'BSB',
+      readingMode: 'plan',
+      lastDay: 1,
+      ntChaptersPerDay: 1,
       lastBookCode: 'PSA',
       lastChapter: 23,
       createdAt: new Date().toISOString(),
@@ -111,6 +131,8 @@ export default function App() {
     };
     setBibles((prev) => [...prev, newEdition]);
     setActiveBibleId(newEdition.id);
+    setActiveReadingMode('plan');
+    setActiveDay(1);
     setActiveView('covers');
     saveBibleEdition(newEdition);
   };
@@ -121,9 +143,15 @@ export default function App() {
   };
 
   const handleAddCreatedBible = (created: BibleEdition) => {
-    setBibles((prev) => [...prev, created]);
-    setActiveBibleId(created.id);
-    saveBibleEdition(created);
+    const withPlan: BibleEdition = {
+      ...created,
+      readingMode: created.readingMode ?? 'plan',
+      lastDay: created.lastDay ?? 1,
+      ntChaptersPerDay: created.ntChaptersPerDay ?? 1,
+    };
+    setBibles((prev) => [...prev, withPlan]);
+    setActiveBibleId(withPlan.id);
+    saveBibleEdition(withPlan);
   };
 
   const handleDeleteBible = (bibleId: string) => {
@@ -131,18 +159,51 @@ export default function App() {
     if (remaining.length === 0) return;
     setBibles(remaining);
     if (activeBibleId === bibleId) {
-      setActiveBibleId(remaining[0].id);
-      setActiveBookCode(remaining[0].lastBookCode);
-      setActiveChapter(remaining[0].lastChapter);
+      const next = remaining[0];
+      setActiveBibleId(next.id);
+      setActiveReadingMode(next.readingMode ?? 'plan');
+      setActiveDay(next.lastDay ?? 1);
+      setActiveBookCode(next.lastBookCode);
+      setActiveChapter(next.lastChapter);
     }
     deleteBibleEdition(bibleId);
   };
 
+  const handleChangeDay = (day: number) => {
+    const clamped = Math.max(1, Math.min(365, day));
+    setActiveReadingMode('plan');
+    setActiveDay(clamped);
+    const updatedBible: BibleEdition = {
+      ...activeBible,
+      readingMode: 'plan',
+      lastDay: clamped,
+      updatedAt: new Date().toISOString(),
+    };
+    setBibles((prev) =>
+      prev.map((b) => (b.id === updatedBible.id ? updatedBible : b))
+    );
+    saveBibleEdition(updatedBible);
+  };
+
+  const handleChangeNtPace = (pace: 1 | 2) => {
+    const updatedBible: BibleEdition = {
+      ...activeBible,
+      ntChaptersPerDay: pace,
+      updatedAt: new Date().toISOString(),
+    };
+    setBibles((prev) =>
+      prev.map((b) => (b.id === updatedBible.id ? updatedBible : b))
+    );
+    saveBibleEdition(updatedBible);
+  };
+
   const handleChangePassage = (bookCode: string, chapter: number) => {
+    setActiveReadingMode('chapter');
     setActiveBookCode(bookCode);
     setActiveChapter(chapter);
     const updatedBible: BibleEdition = {
       ...activeBible,
+      readingMode: 'chapter',
       lastBookCode: bookCode,
       lastChapter: chapter,
       updatedAt: new Date().toISOString(),
@@ -172,7 +233,7 @@ export default function App() {
     }
     spreadSaveTimer.current = window.setTimeout(() => {
       saveChapterSpread(updated);
-    }, 550);
+    }, 350);
   };
 
   const handleOpenPassageFromIndex = (
@@ -181,8 +242,14 @@ export default function App() {
     chapter: number
   ) => {
     setActiveBibleId(bibleId);
-    setActiveBookCode(bookCode);
-    setActiveChapter(chapter);
+    if (bookCode === 'PLAN') {
+      setActiveReadingMode('plan');
+      setActiveDay(chapter);
+    } else {
+      setActiveReadingMode('chapter');
+      setActiveBookCode(bookCode);
+      setActiveChapter(chapter);
+    }
     setActiveView('reader');
   };
 
@@ -196,9 +263,12 @@ export default function App() {
     setBibles(importedBibles);
     setSpreads(spreadMap);
     if (importedBibles[0]) {
-      setActiveBibleId(importedBibles[0].id);
-      setActiveBookCode(importedBibles[0].lastBookCode);
-      setActiveChapter(importedBibles[0].lastChapter);
+      const first = importedBibles[0];
+      setActiveBibleId(first.id);
+      setActiveReadingMode(first.readingMode ?? 'plan');
+      setActiveDay(first.lastDay ?? 1);
+      setActiveBookCode(first.lastBookCode);
+      setActiveChapter(first.lastChapter);
     }
   };
 
@@ -212,7 +282,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F4EFE6] text-[#1F2421]">
-
       <TopBar
         activeView={activeView}
         onNavigate={setActiveView}
@@ -236,10 +305,15 @@ export default function App() {
           <OpenBookSpread
             bible={activeBible}
             spread={activeSpread}
+            spreads={spreads}
+            readingMode={activeReadingMode}
+            dayNum={activeDay}
             bookCode={activeBookCode}
             chapterNum={activeChapter}
             nivConfigured={nivConfigured}
+            onChangeDay={handleChangeDay}
             onChangePassage={handleChangePassage}
+            onChangeNtPace={handleChangeNtPace}
             onUpdateSpread={handleUpdateSpread}
             onUpdateBibleTranslation={handleUpdateBibleTranslation}
           />

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { getBookMeta } from '../data/bibleBooks';
+import { getDailyPlanReading } from '../data/yearlyPlan';
 import { HIGHLIGHT_COLORS } from '../data/craftAssets';
 import { BibleEdition, ChapterSpread } from '../types/digible';
 
@@ -23,7 +24,9 @@ export function JournalIndexView({
       .filter((s) => {
         if (bibleFilter !== 'all' && s.bibleId !== bibleFilter) return false;
         const hasNotes = s.notes.length > 0;
-        const hasHighlights = Object.keys(s.highlights).length > 0;
+        const hasHighlights =
+          Object.keys(s.highlights).length > 0 ||
+          Object.keys(s.sectionHighlights ?? {}).length > 0;
         const hasArt = s.strokes.length > 0 || s.stickers.length > 0 || s.photos.length > 0;
 
         if (kindFilter === 'notes') return hasNotes;
@@ -45,7 +48,7 @@ export function JournalIndexView({
             Journal Index
           </h1>
           <p className="mt-2 text-sm text-[#5E645D]">
-            Revisit your highlighted chapters, margin notes, sketches, and keepsake pages.
+            Revisit your highlighted daily spreads, margin notes, sketches, and keepsake pages.
           </p>
         </div>
 
@@ -97,16 +100,34 @@ export function JournalIndexView({
             No matching journal spreads yet
           </h2>
           <p className="mt-1.5 text-sm text-[#5E645D] max-w-md mx-auto">
-            Open any Bible chapter to highlight verses, jot down margin reflections, or decorate
-            with botanical stickers and sketches.
+            Open any reading day or chapter to highlight verses, jot down margin reflections, or
+            decorate with botanical stickers and sketches.
           </p>
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {annotatedSpreads.map((spread) => {
             const bible = bibles.find((b) => b.id === spread.bibleId);
-            const book = getBookMeta(spread.bookCode);
-            const highlightEntries = Object.values(spread.highlights);
+            const isPlan = spread.bookCode === 'PLAN';
+            const planReading = isPlan
+              ? getDailyPlanReading(spread.chapter, bible?.ntChaptersPerDay ?? 1)
+              : null;
+            const book = isPlan ? null : getBookMeta(spread.bookCode);
+            const highlightEntries = [
+              ...Object.entries(spread.highlights).map(([v, hl]) => ({
+                key: `v:${v}`,
+                label: `v.${hl.verse}`,
+                color: hl.color,
+              })),
+              ...Object.entries(spread.sectionHighlights ?? {}).map(([refKey, hl]) => {
+                const [bCode, ch] = refKey.split(':');
+                return {
+                  key: refKey,
+                  label: `${bCode} ${ch}:${hl.verse}`,
+                  color: hl.color,
+                };
+              }),
+            ];
             const previewNote = spread.notes[0];
 
             return (
@@ -123,8 +144,13 @@ export function JournalIndexView({
                   </div>
 
                   <h2 className="mt-2 font-display text-2xl font-semibold text-[#1F2421]">
-                    {book.name} {spread.chapter}
+                    {isPlan ? `Day ${spread.chapter} · 1-Year Plan` : `${book?.name} ${spread.chapter}`}
                   </h2>
+                  {planReading && (
+                    <p className="mt-0.5 text-xs text-[#4E6E58] font-medium">
+                      {planReading.summaryLabel}
+                    </p>
+                  )}
 
                   {/* Unboxed counts */}
                   <p className="mt-1 text-xs text-[#5E645D] tabular-nums">
@@ -137,11 +163,11 @@ export function JournalIndexView({
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       {highlightEntries.slice(0, 8).map((hl) => (
                         <span
-                          key={hl.verse}
+                          key={hl.key}
                           className="text-[11px] font-medium px-1.5 py-0.5 rounded text-[#1F2421] tabular-nums"
                           style={{ backgroundColor: HIGHLIGHT_COLORS[hl.color].bg }}
                         >
-                          v.{hl.verse}
+                          {hl.label}
                         </span>
                       ))}
                     </div>

@@ -29,7 +29,9 @@ export function BookshelfView({
     for (const s of Object.values(spreads)) {
       if (s.bibleId === bibleId) {
         notes += s.notes.length;
-        highlights += Object.keys(s.highlights).length;
+        highlights +=
+          Object.keys(s.highlights).length +
+          Object.keys(s.sectionHighlights ?? {}).length;
       }
     }
     return { notes, highlights };
@@ -58,9 +60,9 @@ export function BookshelfView({
               Your Bible Bookshelf &amp; Creative Margins
             </h1>
             <p className="mt-3 text-base text-[#525851] leading-relaxed max-w-xl">
-              Open a journal edition to read scripture across translations, paint pastel verse
-              highlights, write reflections, sketch with stylus or touch, and collect pressed
-              botanicals.
+              Open a journal edition to read your daily 1-Year Plan (3 Old Testament chapters, New
+              Testament, Psalm &amp; Proverb on every page), highlight verses, sketch, and collect
+              botanical stickers.
             </p>
           </div>
           <div className="shrink-0">
@@ -83,6 +85,8 @@ export function BookshelfView({
             const bookMeta = getBookMeta(bible.lastBookCode);
             const counts = countJournalEntries(bible.id);
             const isCurrent = bible.id === activeBibleId;
+            const isPlanMode = (bible.readingMode ?? 'plan') === 'plan';
+            const dayNum = bible.lastDay ?? 1;
 
             return (
               <article
@@ -113,7 +117,7 @@ export function BookshelfView({
                   <span>{bible.defaultTranslation}</span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    {bookMeta.name} {bible.lastChapter}
+                    {isPlanMode ? `Day ${dayNum} / 365` : `${bookMeta.name} ${bible.lastChapter}`}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{counts.highlights} highlights</span>

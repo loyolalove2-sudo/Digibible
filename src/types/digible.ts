@@ -30,6 +30,26 @@ export interface BibleChapterData {
   source: 'api' | 'fallback';
 }
 
+export type PlanSectionKind = 'ot' | 'nt' | 'psalm' | 'proverb';
+
+export interface PlanChapterRef {
+  section: PlanSectionKind;
+  bookCode: string;
+  bookName: string;
+  chapter: number;
+  passNumber: number;
+}
+
+export interface DailyPlanReading {
+  day: number; // 1..365
+  ot: PlanChapterRef[];
+  nt: PlanChapterRef[];
+  psalm: PlanChapterRef;
+  proverb: PlanChapterRef;
+  allChapters: PlanChapterRef[];
+  summaryLabel: string;
+}
+
 export type HighlightColorId =
   | 'buttercup'
   | 'sage'
@@ -49,6 +69,7 @@ export interface MarginNote {
   id: string;
   pageIndex?: number;
   verse?: number;
+  verseRef?: string;
   title: string;
   body: string;
   paperStyle: NotePaperStyle;
@@ -99,11 +120,13 @@ export interface PhotoKeepsake {
 }
 
 export interface ChapterSpread {
-  id: string; // `${bibleId}:${bookCode}:${chapter}`
+  id: string; // `${bibleId}:${bookCode}:${chapter}` or `${bibleId}:PLAN:${day}`
   bibleId: string;
-  bookCode: string;
-  chapter: number;
+  bookCode: string; // 'PLAN' for 1-Year Daily Plan spreads
+  chapter: number; // day 1..365 when bookCode === 'PLAN'
   highlights: Record<number, VerseHighlight>;
+  sectionHighlights?: Record<string, VerseHighlight>; // `${bookCode}:${chapter}:${verse}`
+  completedSections?: PlanSectionKind[];
   notes: MarginNote[];
   strokes: DrawingStroke[];
   stickers: PlacedSticker[];
@@ -130,6 +153,9 @@ export interface BibleEdition {
   foilColor: string;
   ribbonColor: string;
   defaultTranslation: TranslationCode;
+  readingMode?: 'plan' | 'chapter';
+  lastDay?: number;
+  ntChaptersPerDay?: 1 | 2;
   lastBookCode: string;
   lastChapter: number;
   createdAt: string;
