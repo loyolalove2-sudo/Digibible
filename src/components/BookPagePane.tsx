@@ -3,6 +3,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Maximize2,
   MessageSquarePlus,
   RotateCw,
   Trash2,
@@ -86,6 +88,7 @@ interface BookPagePaneProps {
   onDeleteNote: (id: string) => void;
   onUpdateSticker: (id: string, patch: Partial<PlacedSticker>) => void;
   onDeleteSticker: (id: string) => void;
+  onDuplicateSticker?: (sticker: PlacedSticker) => void;
   onUpdatePhoto: (id: string, patch: Partial<PhotoKeepsake>) => void;
   onDeletePhoto: (id: string) => void;
   onSelectItem: (id: string | null) => void;
@@ -94,6 +97,24 @@ interface BookPagePaneProps {
   onFlipPrev: () => void;
   onFlipNext: () => void;
   onFallbackTranslation: () => void;
+}
+
+function getStickerBaseDimensions(stickerId: string): { w: number; h: number } {
+  if (stickerId === 'washi-sage') return { w: 176, h: 56 };
+  const aspect = STICKER_META_MAP[stickerId]?.aspect;
+  if (aspect === 'tape') return { w: 176, h: 56 };
+  if (aspect === 'wide') return { w: 128, h: 96 };
+  return { w: 96, h: 96 };
+}
+
+function snapAngleDeg(deg: number): number {
+  const normalized = ((deg % 360) + 360) % 360;
+  for (const snap of [0, 90, 180, 270, 360]) {
+    if (Math.abs(normalized - snap) <= 4) {
+      return snap === 360 ? 0 : snap;
+    }
+  }
+  return Math.round(deg);
 }
 
 export function BookPagePane({
@@ -142,6 +163,7 @@ export function BookPagePane({
   onDeleteNote,
   onUpdateSticker,
   onDeleteSticker,
+  onDuplicateSticker,
   onUpdatePhoto,
   onDeletePhoto,
   onSelectItem,
@@ -154,14 +176,34 @@ export function BookPagePane({
   const [sectionFilter, setSectionFilter] = useState<'all' | PlanSectionKind>('all');
   const scriptureScrollRef = useRef<HTMLDivElement | null>(null);
   const journalAreaRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{
-    kind: 'note' | 'sticker' | 'photo';
-    id: string;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
+  const gestureRef = useRef<
+    | {
+        mode: 'move';
+        kind: 'note' | 'sticker' | 'photo';
+        id: string;
+        startX: number;
+        startY: number;
+        origX: number;
+        origY: number;
+      }
+    | {
+        mode: 'resize';
+        id: string;
+        centerX: number;
+        centerY: number;
+        startDist: number;
+        origScale: number;
+      }
+    | {
+        mode: 'rotate';
+        id: string;
+        centerX: number;
+        centerY: number;
+        startAngle: number;
+        origRotation: number;
+      }
+    | null
+  >(null);
 
   const marginBgClass =
     marginPaper === 'dotted'
@@ -171,7 +213,7 @@ export function BookPagePane({
       : '';
 
   const startItemDrag = (
-    e: React.PointerEvent,
+    e: React.PointerEvent<HTMLElement>,
     kind: 'note' | 'sticker' | 'photo',
     id: string,
     origX: number,
@@ -179,9 +221,15 @@ export function BookPagePane({
   ) => {
     if (toolMode === 'draw') return;
     e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Fallback if synthetic pointer cannot be captured
+    }
     onActivatePage();
     onSelectItem(id);
-    dragRef.current = {
+    gestureRef.current = {
+      mode: 'move',
       kind,
       id,
       startX: e.clientX,
@@ -191,25 +239,95 @@ export function BookPagePane({
     };
   };
 
+  const startStickerResize = (
+    e: React.PointerEvent<HTMLElement>,
+    sticker: PlacedSticker,
+    boxEl: HTMLElement | null
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    const rect = boxEl?.getBoundingClientRect();
+    const centerX = rect ? rect.left + rect.width / 2 : e.clientX - 40;
+    const centerY = rect ? rect.top + rect.height / 2 : e.clientY - 40;
+    const startDist = Math.max(16, Math.hypot(e.clientX - centerX, e.clientY - centerY));
+
+    gestureRef.current = {
+      mode: 'resize',
+      id: sticker.id,
+      centerX,
+      centerY,
+      startDist,
+      origScale: sticker.scale,
+    };
+  };
+
+  const startStickerRotate = (
+    e: React.PointerEvent<HTMLElement>,
+    sticker: PlacedSticker,
+    boxEl: HTMLElement | null
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    const rect = boxEl?.getBoundingClientRect();
+    const centerX = rect ? rect.left + rect.width / 2 : e.clientX;
+    const centerY = rect ? rect.top + rect.height / 2 : e.clientY + 60;
+    const startAngle =
+      (Math.atan2(e.clientY - centerY, e.clientX - centerX) * 180) / Math.PI;
+
+    gestureRef.current = {
+      mode: 'rotate',
+      id: sticker.id,
+      centerX,
+      centerY,
+      startAngle,
+      origRotation: sticker.rotation,
+    };
+  };
+
   const handleJournalPointerMove = (e: React.PointerEvent) => {
-    const drag = dragRef.current;
+    const g = gestureRef.current;
     const container = journalAreaRef.current;
-    if (!drag || !container) return;
-    const rect = container.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+    if (!g || !container) return;
 
-    const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
-    const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
-    const nextX = Math.max(2, Math.min(82, Math.round((drag.origX + dxPct) * 10) / 10));
-    const nextY = Math.max(2, Math.min(88, Math.round((drag.origY + dyPct) * 10) / 10));
+    if (g.mode === 'move') {
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
 
-    if (drag.kind === 'note') onUpdateNote(drag.id, { x: nextX, y: nextY });
-    else if (drag.kind === 'sticker') onUpdateSticker(drag.id, { x: nextX, y: nextY });
-    else onUpdatePhoto(drag.id, { x: nextX, y: nextY });
+      const dxPct = ((e.clientX - g.startX) / rect.width) * 100;
+      const dyPct = ((e.clientY - g.startY) / rect.height) * 100;
+      const nextX = Math.max(-4, Math.min(90, Math.round((g.origX + dxPct) * 10) / 10));
+      const nextY = Math.max(-2, Math.min(92, Math.round((g.origY + dyPct) * 10) / 10));
+
+      if (g.kind === 'note') onUpdateNote(g.id, { x: nextX, y: nextY });
+      else if (g.kind === 'sticker') onUpdateSticker(g.id, { x: nextX, y: nextY });
+      else onUpdatePhoto(g.id, { x: nextX, y: nextY });
+    } else if (g.mode === 'resize') {
+      const dist = Math.max(12, Math.hypot(e.clientX - g.centerX, e.clientY - g.centerY));
+      const nextScale = Math.max(
+        0.35,
+        Math.min(2.8, Math.round(g.origScale * (dist / g.startDist) * 100) / 100)
+      );
+      onUpdateSticker(g.id, { scale: nextScale });
+    } else if (g.mode === 'rotate') {
+      const angle =
+        (Math.atan2(e.clientY - g.centerY, e.clientX - g.centerX) * 180) / Math.PI;
+      const rawDeg = g.origRotation + (angle - g.startAngle);
+      onUpdateSticker(g.id, { rotation: snapAngleDeg(rawDeg) });
+    }
   };
 
   const stopItemDrag = () => {
-    dragRef.current = null;
+    gestureRef.current = null;
   };
 
   const isEmptyJournal =
@@ -734,7 +852,11 @@ export function BookPagePane({
           ref={journalAreaRef}
           onPointerMove={handleJournalPointerMove}
           onPointerUp={stopItemDrag}
+          onPointerCancel={stopItemDrag}
           onPointerLeave={stopItemDrag}
+          onClick={() => {
+            if (toolMode !== 'draw') onSelectItem(null);
+          }}
           className={`relative flex-1 select-none overflow-hidden bg-[#FBF8F3] ${marginBgClass}`}
         >
           {/* Quiet Section Label */}
@@ -770,7 +892,10 @@ export function BookPagePane({
                 onPointerDown={(e) =>
                   startItemDrag(e, 'photo', photo.id, photo.x, photo.y)
                 }
-                className={`absolute z-15 w-40 sm:w-44 bg-white p-2 pb-2.5 rounded-lg shadow-md border cursor-grab active:cursor-grabbing ${
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute touch-none z-15 w-40 sm:w-44 bg-white p-2 pb-2.5 rounded-lg shadow-md border cursor-grab active:cursor-grabbing ${
                   isSelected
                     ? 'border-[#4E6E58] ring-2 ring-[#4E6E58]/30 z-25'
                     : 'border-[#E2D9C8]'
@@ -871,7 +996,10 @@ export function BookPagePane({
                 onPointerDown={(e) =>
                   startItemDrag(e, 'note', note.id, note.x, note.y)
                 }
-                className={`absolute z-15 rounded-xl border p-3 shadow-sm cursor-grab active:cursor-grabbing ${styleTheme.bgClass} ${styleTheme.borderClass} ${
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute touch-none z-15 rounded-xl border p-3 shadow-sm cursor-grab active:cursor-grabbing ${styleTheme.bgClass} ${styleTheme.borderClass} ${
                   isSelected ? 'ring-2 ring-[#4E6E58]/35 z-25' : ''
                 }`}
               >
@@ -942,87 +1070,173 @@ export function BookPagePane({
           {/* Botanical & Washi Stickers */}
           {stickers.map((st) => {
             const isSelected = selectedItemId === st.id;
+            const { w, h } = getStickerBaseDimensions(st.stickerId);
+            const boxW = Math.round(w * st.scale);
+            const boxH = Math.round(h * st.scale);
+            const showBarAbove = st.y > 68;
+            const barHorizontalAlign =
+              st.x < 18
+                ? 'left-0'
+                : st.x > 64
+                ? 'right-0'
+                : 'left-1/2 -translate-x-1/2';
+
             return (
               <div
                 key={st.id}
                 style={{
                   left: `${st.x}%`,
                   top: `${st.y}%`,
-                  transform: `rotate(${st.rotation}deg) scale(${st.scale})`,
+                  width: `${boxW}px`,
+                  height: `${boxH}px`,
                 }}
                 onPointerDown={(e) =>
                   startItemDrag(e, 'sticker', st.id, st.x, st.y)
                 }
-                className={`absolute z-15 cursor-grab active:cursor-grabbing p-1 rounded-xl ${
-                  isSelected ? 'ring-2 ring-[#4E6E58]/50 bg-white/40 z-25' : ''
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute touch-none select-none cursor-grab active:cursor-grabbing rounded-xl ${
+                  isSelected
+                    ? 'z-30 ring-2 ring-[#4E6E58] bg-[#4E6E58]/5'
+                    : 'z-15 hover:ring-1 hover:ring-[#4E6E58]/40'
                 }`}
               >
-                <StickerArt
-                  stickerId={st.stickerId}
-                  className={(() => {
-                    if (st.stickerId === 'washi-sage') return 'w-44 h-14';
-                    const aspect = STICKER_META_MAP[st.stickerId]?.aspect;
-                    if (aspect === 'tape') return 'w-44 h-14';
-                    if (aspect === 'wide') return 'w-32 h-24';
-                    return 'w-24 h-24';
-                  })()}
-                />
+                <div
+                  className="w-full h-full pointer-events-none flex items-center justify-center p-1"
+                  style={{ transform: `rotate(${st.rotation}deg)` }}
+                >
+                  <StickerArt stickerId={st.stickerId} className="w-full h-full" />
+                </div>
+
                 {isSelected && (
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="mt-1 flex items-center justify-center gap-1 bg-white/95 border border-[#E4DDD0] rounded-lg p-1 shadow-xs"
-                  >
+                  <>
+                    {/* Top Rotate Stem & Knob */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-[#4E6E58] pointer-events-none"
+                    />
                     <button
                       type="button"
-                      title="Rotate"
-                      onClick={() =>
-                        onUpdateSticker(st.id, {
-                          rotation: (st.rotation + 15) % 360,
-                        })
+                      title="Drag to rotate"
+                      aria-label="Drag to rotate sticker"
+                      onPointerDown={(e) =>
+                        startStickerRotate(e, st, e.currentTarget.parentElement)
                       }
-                      className="p-1 rounded hover:bg-[#EFE9DC] text-[#5E645D]"
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onTouchEnd={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute -top-10 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border-2 border-[#4E6E58] text-[#2F4A37] shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing touch-none hover:scale-105 transition-transform"
                     >
-                      <RotateCw className="w-3 h-3" />
+                      <RotateCw className="w-4 h-4" />
                     </button>
+
+                    {/* Bottom-Right Corner Resize Handle */}
                     <button
                       type="button"
-                      title="Shrink"
-                      onClick={() =>
-                        onUpdateSticker(st.id, {
-                          scale: Math.max(
-                            0.5,
-                            Number((st.scale - 0.15).toFixed(2))
-                          ),
-                        })
+                      title="Drag corner to resize"
+                      aria-label="Drag corner to resize sticker"
+                      onPointerDown={(e) =>
+                        startStickerResize(e, st, e.currentTarget.parentElement)
                       }
-                      className="p-1 rounded hover:bg-[#EFE9DC] text-[#5E645D]"
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onTouchEnd={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute -bottom-3.5 -right-3.5 w-8 h-8 rounded-full bg-[#4E6E58] border-2 border-white text-white shadow-md flex items-center justify-center cursor-nwse-resize touch-none hover:scale-105 transition-transform"
                     >
-                      <ZoomOut className="w-3 h-3" />
+                      <Maximize2 className="w-3.5 h-3.5 rotate-90" />
                     </button>
-                    <button
-                      type="button"
-                      title="Enlarge"
-                      onClick={() =>
-                        onUpdateSticker(st.id, {
-                          scale: Math.min(
-                            2.0,
-                            Number((st.scale + 0.15).toFixed(2))
-                          ),
-                        })
-                      }
-                      className="p-1 rounded hover:bg-[#EFE9DC] text-[#5E645D]"
+
+                    {/* Upright Unscaled Floating Action Bar */}
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onTouchEnd={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute ${barHorizontalAlign} ${
+                        showBarAbove ? 'bottom-full mb-12' : 'top-full mt-2.5'
+                      } z-30 flex items-center gap-0.5 bg-white/95 backdrop-blur-xs border border-[#DFD6C5] rounded-xl px-1.5 py-1 shadow-lg whitespace-nowrap`}
                     >
-                      <ZoomIn className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove sticker"
-                      onClick={() => onDeleteSticker(st.id)}
-                      className="p-1 rounded hover:bg-[#F5E7E7] text-[#9E494D]"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        title="Shrink"
+                        aria-label="Shrink sticker"
+                        onClick={() =>
+                          onUpdateSticker(st.id, {
+                            scale: Math.max(
+                              0.35,
+                              Number((st.scale - 0.15).toFixed(2))
+                            ),
+                          })
+                        }
+                        className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg hover:bg-[#EFE9DC] text-[#3F453F] flex items-center justify-center"
+                      >
+                        <ZoomOut className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Enlarge"
+                        aria-label="Enlarge sticker"
+                        onClick={() =>
+                          onUpdateSticker(st.id, {
+                            scale: Math.min(
+                              2.8,
+                              Number((st.scale + 0.15).toFixed(2))
+                            ),
+                          })
+                        }
+                        className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg hover:bg-[#EFE9DC] text-[#3F453F] flex items-center justify-center"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Rotate 15°"
+                        aria-label="Rotate sticker 15 degrees"
+                        onClick={() =>
+                          onUpdateSticker(st.id, {
+                            rotation: (st.rotation + 15) % 360,
+                          })
+                        }
+                        className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg hover:bg-[#EFE9DC] text-[#3F453F] flex items-center justify-center"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                      </button>
+                      {st.rotation !== 0 && (
+                        <button
+                          type="button"
+                          title="Reset angle"
+                          aria-label="Reset sticker angle to zero"
+                          onClick={() =>
+                            onUpdateSticker(st.id, { rotation: 0 })
+                          }
+                          className="min-h-[32px] px-1.5 rounded-lg hover:bg-[#EFE9DC] text-[11px] font-medium text-[#4E6E58] tabular-nums"
+                        >
+                          0°
+                        </button>
+                      )}
+                      {onDuplicateSticker && (
+                        <button
+                          type="button"
+                          title="Duplicate sticker"
+                          aria-label="Duplicate sticker"
+                          onClick={() => onDuplicateSticker(st)}
+                          className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg hover:bg-[#EFE9DC] text-[#3F453F] flex items-center justify-center"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        title="Remove sticker"
+                        aria-label="Remove sticker"
+                        onClick={() => onDeleteSticker(st.id)}
+                        className="min-w-[32px] min-h-[32px] p-1.5 rounded-lg hover:bg-[#F5E7E7] text-[#9E494D] flex items-center justify-center"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             );

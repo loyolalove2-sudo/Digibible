@@ -26,7 +26,7 @@ export function BackupModal({
 
   const handleExport = () => {
     const payload = {
-      app: 'Digible',
+      app: 'Love the Word',
       exportedAt: new Date().toISOString(),
       bibles,
       spreads: Object.values(spreads),
@@ -37,7 +37,7 @@ export function BackupModal({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `digible-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `love-the-word-backup-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
     setStatusMessage('Backup archive downloaded.');
@@ -54,7 +54,7 @@ export function BackupModal({
         !Array.isArray(parsed?.spreads) ||
         parsed.bibles.length === 0
       ) {
-        setStatusMessage('Invalid Digible backup file.');
+        setStatusMessage('Invalid Love the Word backup file.');
         return;
       }
       await onImport(parsed.bibles, parsed.spreads);

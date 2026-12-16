@@ -653,6 +653,24 @@ export function OpenBookSpread({
     if (selectedItemId === id) setSelectedItemId(null);
   };
 
+  const handleDuplicateSticker = (
+    targetSpread: ChapterSpread,
+    source: PlacedSticker
+  ) => {
+    const duplicate: PlacedSticker = {
+      ...source,
+      id: `sticker-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      x: Math.min(84, source.x + 6),
+      y: Math.min(86, source.y + 6),
+    };
+    onUpdateSpread({
+      ...targetSpread,
+      stickers: [...targetSpread.stickers, duplicate],
+      updatedAt: new Date().toISOString(),
+    });
+    setSelectedItemId(duplicate.id);
+  };
+
   const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1122,6 +1140,9 @@ export function OpenBookSpread({
               onDeleteSticker={(id) =>
                 handleDeleteSticker(isPlanMode ? leftDaySpread : spread, id)
               }
+              onDuplicateSticker={(st) =>
+                handleDuplicateSticker(isPlanMode ? leftDaySpread : spread, st)
+              }
               onUpdatePhoto={(id, patch) =>
                 handleUpdatePhoto(isPlanMode ? leftDaySpread : spread, id, patch)
               }
@@ -1224,6 +1245,9 @@ export function OpenBookSpread({
               }
               onDeleteSticker={(id) =>
                 handleDeleteSticker(isPlanMode ? rightDaySpread : spread, id)
+              }
+              onDuplicateSticker={(st) =>
+                handleDuplicateSticker(isPlanMode ? rightDaySpread : spread, st)
               }
               onUpdatePhoto={(id, patch) =>
                 handleUpdatePhoto(isPlanMode ? rightDaySpread : spread, id, patch)
@@ -1335,6 +1359,9 @@ export function OpenBookSpread({
               }
               onDeleteSticker={(id) =>
                 handleDeleteSticker(isPlanMode ? mobileDaySpread : spread, id)
+              }
+              onDuplicateSticker={(st) =>
+                handleDuplicateSticker(isPlanMode ? mobileDaySpread : spread, st)
               }
               onUpdatePhoto={(id, patch) =>
                 handleUpdatePhoto(isPlanMode ? mobileDaySpread : spread, id, patch)

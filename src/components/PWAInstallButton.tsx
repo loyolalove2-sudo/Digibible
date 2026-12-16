@@ -74,7 +74,7 @@ export function PWAInstallButton() {
             {isEmbedded && (
               <div className="mt-4 rounded-xl border border-[#D8CFC0] bg-[#EFE9DC]/65 p-3.5 text-xs text-[#3F453F] space-y-2.5">
                 <p>
-                  You are viewing Digible inside an embedded preview frame. Browsers only allow app installation from a full browser tab.
+                  You are viewing Love the Word inside an embedded preview frame. Browsers only allow app installation from a full browser tab.
                 </p>
                 <a
                   href={currentHref}
@@ -90,7 +90,7 @@ export function PWAInstallButton() {
 
             {isIOS ? (
               <ol className="mt-4 space-y-2.5 text-sm text-[#3F453F] list-decimal list-inside">
-                <li>Open your Digible link directly in <strong>Safari</strong>.</li>
+                <li>Open your Love the Word link directly in <strong>Safari</strong>.</li>
                 <li>Tap the <strong>Share</strong> icon in the toolbar.</li>
                 <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
               </ol>

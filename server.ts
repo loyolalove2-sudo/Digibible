@@ -274,7 +274,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Digible server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Love the Word server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

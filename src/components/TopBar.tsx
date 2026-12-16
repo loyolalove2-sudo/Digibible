@@ -25,7 +25,7 @@ export function TopBar({ activeView, onNavigate, onOpenBackup }: TopBarProps) {
           onClick={() => onNavigate('shelf')}
           className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#1F2421] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4E6E58] rounded"
         >
-          Digible
+          Love the Word
         </button>
 
         {/* Zone 2: Clean Single-Line Navigation Links */}

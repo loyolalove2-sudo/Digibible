@@ -275,7 +275,7 @@ export default function App() {
   if (!hydrated) {
     return (
       <div className="min-h-screen bg-[#F4EFE6] flex items-center justify-center">
-        <p className="font-display text-xl text-[#4E6E58]">Opening Digible...</p>
+        <p className="font-display text-xl text-[#4E6E58]">Opening Love the Word...</p>
       </div>
     );
   }
